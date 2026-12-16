@@ -46,7 +46,7 @@ local function now() if GST then return GST() end return GetTime() end
 
 -- ===================== настройки и сохранение =====================
 local function defcfg()
-  return {bind={},param={},touch={},pos={},size={},btnmap={},hold=.35,alpha=.85,menubtn=true,modules={},step=10}
+  return {bind={},param={},touch={},pos={},size={},btnmap={},hold=.35,alpha=.85,menubtn=true,modules={},step=10,calv=2}
 end
 LEF.cfg=defcfg()
 local CFGFILE="lef_cfg"
@@ -62,6 +62,7 @@ function LEF.loadcfg(cb)
     if ok and type(s)=="string" then
       local ok2,t=pcall(json.decode,s)
       if ok2 and type(t)=="table" then
+        if t.calv~=2 then t.btnmap={} t.calv=2 LEF.calreset=true end
         local d=defcfg()
         for k,v in pairs(t) do d[k]=v end
         LEF.cfg=d
@@ -90,15 +91,34 @@ local function rect(p,x,y,w,h,r,g,b,a)
   return im
 end
 
-local function txt(p,x,y,size,str,col)
-  local t=p:AddChild(Text(CHATFONT,size,str or ""))
+local function ulen(s)
+  local n=0
+  for _ in tostring(s):gmatch("[%z\1-\127\194-\244][\128-\191]*") do n=n+1 end
+  return n
+end
+
+local function fitsize(str,w,size)
+  local n=ulen(str or "")
+  if n==0 or not w then return size end
+  if n*size*.58<=w then return size end
+  return math.max(11,math.floor(w/(n*.58)))
+end
+
+local function setfit(t,str)
+  t:SetString(str)
+  if t.fw and t.SetSize then t:SetSize(fitsize(str,t.fw,t.fs)) end
+end
+
+local function txt(p,x,y,size,str,col,w)
+  local t=p:AddChild(Text(CHATFONT,fitsize(str,w,size),str or ""))
+  if w then t.fw=w t.fs=size end
   t:SetPosition(x,y,0) t:SetClickable(false)
   if col then t:SetColour(col[1],col[2],col[3],col[4] or 1) end
   return t
 end
 
 local function ltxt(p,left,y,w,size,str,col)
-  local t=txt(p,left+w/2,y,size,str,col)
+  local t=txt(p,left+w/2,y,size,str,col,w)
   t:SetRegionSize(w,size+10) t:SetHAlign(ANCHOR_LEFT)
   return t
 end
@@ -112,9 +132,10 @@ local function mkbtn(p,x,y,w,h,label,fn,col,fs)
   if b.ForceImageSize then b:ForceImageSize(w,h) else b.image:ScaleToSize(w,h) end
   local c=col or COL.btn
   b.image:SetTint(c[1],c[2],c[3],c[4] or 1)
-  local t=b:AddChild(Text(CHATFONT,fs or 24,label or ""))
+  local t=b:AddChild(Text(CHATFONT,fitsize(label or "",w-12,fs or 24),label or ""))
   t:SetClickable(false)
   b:SetOnClick(function()
+    if LEF.learnTap then pcall(LEF.learnTap) end
     local ok,e=pcall(fn)
     if not ok then say(tostring(e)) end
   end)
@@ -154,6 +175,7 @@ local NAME={DPAD_UP="Вверх",DPAD_DOWN="Вниз",DPAD_LEFT="Влево",DPA
 local MODEN={press="Нажатие",click="Клик",hold="Зажатие"}
 
 local codemap,names={}, {}
+local RAW,tapcodes={}, {}
 local view,ctlstate,bcount,down={}, {}, {}, {}
 local sess,capture=nil,nil
 
@@ -169,12 +191,23 @@ local function buildNames()
   for _,t in pairs(names) do table.sort(t) end
 end
 
+local function istap(c)
+  if tapcodes[c] then return true end
+  local t=names[c]
+  if t then
+    for _,n in ipairs(t) do
+      if n=="CONTROL_PRIMARY" or n=="CONTROL_SECONDARY" then return true end
+    end
+  end
+  return false
+end
+
 local function buildMap()
   codemap={}
   for _,b in ipairs(BTNS) do
     local m=LEF.cfg.btnmap[b.id]
     if type(m)=="table" then
-      for _,c in ipairs(m) do codemap[c]=b.id end
+      for _,c in ipairs(m) do if not istap(c) then codemap[c]=b.id end end
     end
   end
   for _,b in ipairs(BTNS) do
@@ -184,7 +217,7 @@ local function buildMap()
       if t then
         for _,n in ipairs(t) do
           local c=rawget(_G,n)
-          if type(c)=="number" and not codemap[c] then codemap[c]=b.id end
+          if type(c)=="number" and not codemap[c] and not istap(c) then codemap[c]=b.id end
         end
       end
     end
@@ -388,6 +421,10 @@ end
 local function feed(c,d)
   if LEF.dead or rawget(_G,"LEF")~=LEF then return end
   if not ThePlayer or LEF.hud~=ThePlayer.HUD then return end
+  local tt=now()
+  RAW[#RAW+1]={c=c,t=tt}
+  while #RAW>16 or (RAW[1] and tt-RAW[1].t>1) do table.remove(RAW,1) end
+  if istap(c) then return end
   d=d and true or false
   local prev=ctlstate[c] or false
   if prev==d then return end
@@ -413,6 +450,36 @@ end
 LEF.feed=feed
 
 function LEF.isDown(id) return (view[id] or 0)>0 end
+
+-- тап по экрану тоже приходит как «контрол»: запоминаем такие коды и не считаем их кнопками геймпада
+function LEF.learnTap()
+  local t=now()
+  local safe={}
+  for _,list in pairs(DEFNAMES) do
+    for _,n in ipairs(list) do
+      local c=rawget(_G,n)
+      if type(c)=="number" then safe[c]=true end
+    end
+  end
+  local changed=false
+  for _,e in ipairs(RAW) do
+    if t-e.t<=.6 and not safe[e.c] and not tapcodes[e.c] then
+      tapcodes[e.c]=true
+      changed=true
+    end
+  end
+  if changed then
+    for bid,m in pairs(LEF.cfg.btnmap) do
+      if type(m)=="table" then
+        local nl={}
+        for _,c in ipairs(m) do if not tapcodes[c] then nl[#nl+1]=c end end
+        if #nl>0 then LEF.cfg.btnmap[bid]=nl else LEF.cfg.btnmap[bid]=nil end
+      end
+    end
+    buildMap()
+    LEF.save()
+  end
+end
 
 function LEF.clearInput()
   if sess and sess.holding then
@@ -569,9 +636,9 @@ end
 function LEF.edinfo()
   if not LEF.edlab then return end
   local id=LEF.sel
-  if not id then LEF.edlab:SetString("Нет выбранной кнопки") return end
+  if not id then setfit(LEF.edlab,"Нет выбранной кнопки") return end
   local p=getpos(id)
-  LEF.edlab:SetString("Выбрано: "..nameOf(id).."  ("..math.floor(p.x)..", "..math.floor(p.y)..")")
+  setfit(LEF.edlab,"Выбрано: "..nameOf(id).."  ("..math.floor(p.x)..", "..math.floor(p.y)..")")
 end
 
 function LEF.nudge(dx,dy)
@@ -651,7 +718,7 @@ function LEF.buildEditor()
   LEF.ed=P
   rect(P,0,0,720,176,.05,.08,.09,.96)
   rect(P,0,86,716,3,.69,.78,.62,1)
-  LEF.edlab=txt(P,0,62,26,"",{.95,.95,.87,1})
+  LEF.edlab=txt(P,0,62,26,"",{.95,.95,.87,1},690)
   mkbtn(P,-270,14,110,50,"Влево",function() LEF.nudge(-1,0) end,nil,22)
   mkbtn(P,-150,14,110,50,"Вправо",function() LEF.nudge(1,0) end,nil,22)
   mkbtn(P,-30,14,110,50,"Вверх",function() LEF.nudge(0,1) end,nil,22)
@@ -772,7 +839,7 @@ function LEScreen:Build()
 end
 
 function LEScreen:Msg(s)
-  if self.msg and self.msg.inst and self.msg.inst:IsValid() then self.msg:SetString(s) end
+  if self.msg and self.msg.inst and self.msg.inst:IsValid() then setfit(self.msg,s) end
 end
 
 function LEScreen:Tabs()
@@ -909,10 +976,10 @@ function LEScreen:PadTick()
       local e=LOG[i]
       local t=self.lg[i]
       if e then
-        t:SetString((e.d and "+ " or "- ")..(e.b or "?").."  "..e.s)
+        setfit(t,(e.d and "+ " or "- ")..(e.b or "?").."  "..e.s)
         if e.b then t:SetColour(.85,1,.85,1) else t:SetColour(1,.65,.35,1) end
       else
-        t:SetString("")
+        setfit(t,"")
       end
     end
   end
@@ -1069,7 +1136,7 @@ function LEScreen:CapShow(line)
   local dim=rect(ov,CX,0,CW+20,540,.03,.05,.06,.95)
   dim:SetClickable(true)
   txt(ov,CX,90,32,"Назначение кнопки",{.95,.9,.6,1})
-  self.ovt=txt(ov,CX,30,24,line,{.9,.95,.9,1})
+  self.ovt=txt(ov,CX,30,24,line,{.9,.95,.9,1},CW)
   txt(ov,CX,-10,22,"Держи комбинацию вместе, потом отпусти",{.75,.8,.78,1})
   mkbtn(ov,CX,-100,220,52,"Отмена",function() capCancel() end,COL.bad,26)
 end
@@ -1102,7 +1169,7 @@ function LEScreen:Assign(a)
 end
 
 function LEF.capMsg(s)
-  if LEF.menu and LEF.menu.ovt then LEF.menu.ovt:SetString(s) end
+  if LEF.menu and LEF.menu.ovt then setfit(LEF.menu.ovt,s) end
 end
 
 function LEScreen:Edit(id)
@@ -1124,7 +1191,6 @@ end
 function LEScreen:OnControl(c,d)
   pcall(feed,c,d)
   if capture and codemap[c] then return true end
-  if self.page=="pad" and codemap[c] then return true end
   if c==CONTROL_CANCEL then
     if self.page=="pad" or capture then return true end
     if not d then self:Close() end
@@ -1287,6 +1353,11 @@ TheInput:AddGeneralControlHandler(function(c,d)
 end)
 LEF.loadcfg(function()
   buildMap()
+  if LEF.calreset then
+    LEF.calreset=nil
+    LEF.save()
+    say("старая калибровка сброшена (она могла быть сломана тапами)")
+  end
   LEF.ready=true
   LEF.buildHud()
   LEF.rebuildRT()
