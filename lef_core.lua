@@ -73,7 +73,7 @@ function LEF.loadcfg(cb)
 end
 
 -- ===================== утилиты интерфейса =====================
-local COL={idle={.2,.28,.3,1},on={.3,.62,.38,1},sel={.85,.65,.2,1},btn={.19,.27,.28,1},bad={.5,.24,.28,1},dim={.12,.17,.18,1}}
+local COL={idle={.2,.28,.3,1},on={.3,.62,.38,1},sel={.85,.65,.2,1},btn={.19,.27,.28,1},bad={.5,.24,.28,1},dim={.12,.17,.18,1},bound={.24,.42,.37,1}}
 
 local function ucut(s,n)
   local out,cnt={},0
@@ -143,23 +143,24 @@ local function mkbtn(p,x,y,w,h,label,fn,col,fs)
 end
 
 -- ===================== кнопки геймпада =====================
+-- координаты по фото контроллера (1080x900): x,y — центр, w,h — размер
 local BTNS={
-  {id="LT",lb="LT",x=-150,y=165,w=84,h=36},
-  {id="RT",lb="RT",x=150,y=165,w=84,h=36},
-  {id="LB",lb="LB",x=-150,y=122,w=84,h=34},
-  {id="RB",lb="RB",x=150,y=122,w=84,h=34},
-  {id="SELECT",lb="Sel",x=-38,y=60,w=62,h=30},
-  {id="START",lb="Sta",x=38,y=60,w=62,h=30},
-  {id="LS",lb="LS",x=-150,y=36,w=66,h=66},
-  {id="RS",lb="RS",x=62,y=-92,w=66,h=66},
-  {id="DPAD_UP",lb="Up",x=-108,y=-24,w=44,h=44},
-  {id="DPAD_DOWN",lb="Dn",x=-108,y=-112,w=44,h=44},
-  {id="DPAD_LEFT",lb="Lf",x=-152,y=-68,w=44,h=44},
-  {id="DPAD_RIGHT",lb="Rt",x=-64,y=-68,w=44,h=44},
-  {id="Y",lb="Y",x=140,y=52,w=46,h=46},
-  {id="A",lb="A",x=140,y=-36,w=46,h=46},
-  {id="X",lb="X",x=96,y=8,w=46,h=46},
-  {id="B",lb="B",x=184,y=8,w=46,h=46},
+  {id="LT",lb="LT",x=310,y=-15,w=200,h=55},
+  {id="RT",lb="RT",x=770,y=-15,w=200,h=55},
+  {id="LB",lb="LB",x=310,y=80,w=220,h=78},
+  {id="RB",lb="RB",x=770,y=80,w=220,h=78},
+  {id="LS",lb="LS",x=318,y=352,w=172,h=172},
+  {id="RS",lb="RS",x=657,y=541,w=172,h=172},
+  {id="SELECT",lb="Sel",x=472,y=268,w=96,h=46},
+  {id="START",lb="Menu",x=609,y=268,w=96,h=46},
+  {id="Y",lb="Y",x=792,y=271,w=82,h=82},
+  {id="X",lb="X",x=708,y=355,w=82,h=82},
+  {id="B",lb="B",x=876,y=355,w=82,h=82},
+  {id="A",lb="A",x=792,y=439,w=82,h=82},
+  {id="DPAD_UP",lb="Up",x=407,y=497,w=58,h=58},
+  {id="DPAD_DOWN",lb="Dn",x=407,y=609,w=58,h=58},
+  {id="DPAD_LEFT",lb="Lf",x=351,y=553,w=58,h=58},
+  {id="DPAD_RIGHT",lb="Rt",x=463,y=553,w=58,h=58},
 }
 -- имена контролов, известные заранее (DPAD_UP, LB, RB, Y проверены; остальные — по аналогии)
 local DEFNAMES={
@@ -171,7 +172,7 @@ local DEFNAMES={
   RB={"CONTROL_ROTATE_RIGHT","CONTROL_SCROLLFWD"},
   Y={"CONTROL_INVENTORY_EXAMINE"},
 }
-local NAME={DPAD_UP="Вверх",DPAD_DOWN="Вниз",DPAD_LEFT="Влево",DPAD_RIGHT="Вправо",SELECT="Select",START="Start"}
+local NAME={DPAD_UP="Вверх",DPAD_DOWN="Вниз",DPAD_LEFT="Влево",DPAD_RIGHT="Вправо",SELECT="Select",START="Menu"}
 local MODEN={press="Нажатие",click="Клик",hold="Зажатие"}
 
 local codemap,names={}, {}
@@ -790,6 +791,7 @@ local function cycleMode(a)
 end
 
 local HELP={
+  "Раскладка: тапни кнопку на контроллере → «Назначить функцию» (часы Ванды — в списке).",
   "Привязка: кнопка или комбинация — кнопки держи вместе при назначении.",
   "Нажатие — сразу при нажатии комбинации.",
   "Клик — при отпускании, если держал меньше времени зажатия (вкладка «Экран»).",
@@ -804,7 +806,7 @@ local HELP={
 
 local LEScreen=Class(Screen,function(self)
   Screen._ctor(self,"LEFMenu")
-  self.page="pad"
+  self.page="map"
   self.rp=1
   self.tabtop=1
   self.ts={}
@@ -835,7 +837,7 @@ function LEScreen:Build()
   txt(r,-250,278,22,"v"..LEF.ver,{.69,.78,.62,1})
   mkbtn(r,445,276,150,48,"Закрыть",function() self:Close() end,COL.dim,26)
   self.msg=ltxt(r,L0,-215,CW-20,22,"Выбери вкладку слева",{.86,.91,.85,1})
-  self:Go("pad")
+  self:Go("map")
 end
 
 function LEScreen:Msg(s)
@@ -843,7 +845,7 @@ function LEScreen:Msg(s)
 end
 
 function LEScreen:Tabs()
-  local T={{id="pad",name="Геймпад"}}
+  local T={{id="map",name="Раскладка"},{id="pad",name="Тестер"}}
   for _,n in ipairs(LEF.tabs) do T[#T+1]={id="t:"..n,name=n} end
   T[#T+1]={id="screen",name="Экран"}
   T[#T+1]={id="help",name="Правила"}
@@ -879,10 +881,11 @@ function LEScreen:Go(id)
   if self.pg then self.pg:Kill() end
   local pg=self.root:AddChild(Widget("pg"))
   self.pg=pg
-  self.tw={} self.lg=nil self.ts={} self.lv=-1
+  self.tw={} self.lg=nil self.ts={} self.lv=-1 self.dl=nil self.dr=nil self.mp=nil self.bound=nil
   self:Side()
   local ok,e=pcall(function()
     if id=="pad" then self:PadPage(pg)
+    elseif id=="map" then self:MapPage(pg)
     elseif id=="help" then self:HelpPage(pg)
     elseif id=="screen" then self:RowsPage(pg,self:ScreenRows())
     else self:RowsPage(pg,self:CmdRows(id:sub(3))) end
@@ -890,29 +893,186 @@ function LEScreen:Go(id)
   if not ok then say("окно: "..tostring(e)) end
 end
 
--- ---- вкладка «Геймпад» ----
-function LEScreen:PadPage(pg)
-  local ox,oy=CX-190,25
-  txt(pg,ox,oy+225,22,"Схема геймпада: подсветка = нажато",{.8,.85,.8,1})
+-- ---- контроллер по фото (общая отрисовка) ----
+local BTNRU={LS="левый стик (нажатие)",RS="правый стик (нажатие)",SELECT="Select",START="Menu",
+  DPAD_UP="крестовина вверх",DPAD_DOWN="крестовина вниз",DPAD_LEFT="крестовина влево",DPAD_RIGHT="крестовина вправо"}
+local function btnname(id) return BTNRU[id] or id end
+
+function LEScreen:DrawPad(pg,ox,oy,sc,ontap)
+  local function X(px) return ox+(px-540)*sc end
+  local function Y(py) return oy-(py-300)*sc end
+  self.tw={}
+  local ls,rs
   for _,b in ipairs(BTNS) do
-    local w=mkbtn(pg,ox+b.x,oy+b.y,b.w,b.h,b.lb,function() self:CalTap(b.id) end,COL.idle,20)
+    local w=mkbtn(pg,X(b.x),Y(b.y),b.w*sc,b.h*sc,b.lb,function() ontap(b.id) end,COL.idle,22)
     self.tw[b.id]=w
+    if b.id=="LS" then ls=b elseif b.id=="RS" then rs=b end
   end
-  self.dlp={x=ox-150,y=oy+36}
-  self.drp={x=ox+62,y=oy-92}
+  self.dlp={x=X(ls.x),y=Y(ls.y)}
+  self.drp={x=X(rs.x),y=Y(rs.y)}
   self.dl=rect(pg,self.dlp.x,self.dlp.y,12,12,.4,.9,1,1)
   self.dr=rect(pg,self.drp.x,self.drp.y,12,12,.4,.9,1,1)
-  txt(pg,CX+270,250,22,"Последние нажатия",{.8,.85,.8,1})
+  self.dsc=sc
+end
+
+-- ---- вкладка «Тестер» ----
+function LEScreen:PadPage(pg)
+  txt(pg,-170,250,22,"Тестер: подсветка = нажато",{.8,.85,.8,1})
+  self:DrawPad(pg,-170,30,.5,function(id) self:CalTap(id) end)
+  txt(pg,292,250,22,"Последние нажатия",{.8,.85,.8,1})
   self.lg={}
-  for i=1,9 do self.lg[i]=ltxt(pg,CX+135,205-(i-1)*34,305,20,"",{.88,.95,.88,1}) end
-  ltxt(pg,L0,-150,CW-20,20,"Тапни кнопку на схеме, потом нажми её на геймпаде — так запомнится",{.7,.78,.74,1})
-  ltxt(pg,L0,-176,CW-20,20,"соответствие (нужно для кнопок, которые не определились: оранжевые строки).",{.7,.78,.74,1})
+  for i=1,9 do self.lg[i]=ltxt(pg,60,205-(i-1)*34,465,20,"",{.88,.95,.88,1}) end
+  ltxt(pg,L0,-168,CW-20,20,"Калибровка: тапни кнопку на схеме, потом нажми её на геймпаде.",{.7,.78,.74,1})
+  ltxt(pg,L0,-192,CW-20,20,"Нужна для кнопок, которые не определились (оранжевые строки).",{.7,.78,.74,1})
   mkbtn(pg,CX+330,-270,260,44,"Сбросить калибровку",function()
     LEF.cfg.btnmap={}
     buildMap()
     LEF.save()
     self:Msg("Калибровка сброшена")
   end,COL.bad,22)
+end
+
+-- ---- вкладка «Раскладка» ----
+function LEScreen:AllActs()
+  local L={}
+  for _,c in ipairs(LEF.cmds) do
+    for _,a in ipairs(c.actions) do
+      local lab=c.tab.." · "..c.name
+      if #c.actions>1 then lab=lab.." / "..a.name end
+      L[#L+1]={cmd=c,act=a,label=lab}
+    end
+  end
+  return L
+end
+
+function LEScreen:MapPage(pg)
+  self.bound={}
+  for _,x in ipairs(self:AllActs()) do
+    local b=LEF.binding(x.act)
+    if b and type(b.keys)=="table" then
+      for _,k in ipairs(b.keys) do self.bound[k]=true end
+    end
+  end
+  txt(pg,-170,250,22,"Контроллер: тапни кнопку",{.8,.85,.8,1})
+  self:DrawPad(pg,-170,30,.5,function(id) self:MapTap(id) end)
+  self:MapPanel()
+  txt(pg,-170,-168,18,"Зелёные — на кнопку уже что-то назначено",{.7,.78,.74,1},330)
+end
+
+function LEScreen:MapTap(id)
+  if self.mcal then self:CalTap(id) return end
+  self.msel=id
+  self.pick=false
+  self:MapPanel()
+end
+
+function LEScreen:MapPanel()
+  if self.mp then self.mp:Kill() end
+  local mp=self.pg:AddChild(Widget("mp"))
+  self.mp=mp
+  local PX,PW=60,465
+  local cx=PX+PW/2
+  rect(mp,cx,22,PW,392,.09,.13,.14,1)
+  rect(mp,cx,216,PW,3,.69,.78,.62,1)
+  local id=self.msel
+  if self.pick and id and not self.mcal then self:PickView(mp,cx,PW,id) return end
+  if not id then
+    txt(mp,cx,150,24,"Выбери кнопку на контроллере слева",{.9,.95,.9,1},PW-20)
+    txt(mp,cx,112,20,"и назначь ей любую функцию",{.7,.78,.74,1},PW-20)
+  else
+    txt(mp,cx,190,26,"Кнопка: "..btnname(id),{.95,.9,.6,1},PW-20)
+    local rows={}
+    for _,x in ipairs(self:AllActs()) do
+      local b=LEF.binding(x.act)
+      if b and type(b.keys)=="table" and #b.keys>0 then
+        local has=false
+        for _,k in ipairs(b.keys) do if k==id then has=true end end
+        if has then rows[#rows+1]=x.label.." — "..bindtext(x.act).." · "..(MODEN[b.mode or x.act.modes[1]] or "?") end
+      end
+    end
+    if #rows==0 then ltxt(mp,PX+14,150,PW-28,20,"Пока ничего не назначено",{.7,.78,.74,1}) end
+    for i=1,math.min(4,#rows) do ltxt(mp,PX+14,155-(i-1)*40,PW-28,19,rows[i],{.85,.95,.88,1}) end
+    if #rows>4 then ltxt(mp,PX+14,5,PW-28,18,"...и ещё "..(#rows-4).." (смотри на вкладках команд)",{.7,.78,.74,1}) end
+    mkbtn(mp,cx,-40,PW-40,46,"Назначить функцию...",function()
+      self.mcal=false
+      self.pick=true
+      self.pickpage=1
+      self:MapPanel()
+    end,COL.on,24)
+    mkbtn(mp,cx,-95,PW-40,46,"Снять одиночные привязки",function() self:ClearSingle(id) end,COL.bad,22)
+  end
+  mkbtn(mp,cx,-150,PW-40,46,self.mcal and "Режим: калибровка кнопок" or "Режим: назначение функций",function()
+    self.mcal=not self.mcal
+    if self.mcal then
+      self:Msg("Калибровка: тапни кнопку и нажми её на геймпаде")
+    else
+      capCancel()
+      self:Msg("Режим назначения функций")
+    end
+    self:MapPanel()
+  end,self.mcal and COL.sel or COL.btn,22)
+end
+
+function LEScreen:PickView(mp,cx,PW,id)
+  txt(mp,cx,190,24,"Функция для кнопки «"..btnname(id).."»",{.95,.9,.6,1},PW-20)
+  local L=self:AllActs()
+  local per=5
+  local pages=math.max(1,math.ceil(#L/per))
+  self.pickpage=math.max(1,math.min(self.pickpage or 1,pages))
+  for i=1,per do
+    local x=L[(self.pickpage-1)*per+i]
+    if x then
+      local y=145-(i-1)*50
+      ltxt(mp,74,y,PW-150,20,x.label,{.88,.95,.9,1})
+      mkbtn(mp,60+PW-62,y,100,40,"Выбрать",function() self:PickAct(x) end,COL.btn,20)
+    end
+  end
+  mkbtn(mp,cx-140,-108,120,42,"Назад",function() self.pickpage=self.pickpage-1 self:MapPanel() end,COL.btn,22)
+  txt(mp,cx,-108,22,self.pickpage.." / "..pages,{.86,.91,.85,1})
+  mkbtn(mp,cx+140,-108,120,42,"Вперёд",function() self.pickpage=self.pickpage+1 self:MapPanel() end,COL.btn,22)
+  mkbtn(mp,cx,-155,200,42,"Отмена",function() self.pick=false self:MapPanel() end,COL.bad,22)
+end
+
+function LEScreen:PickAct(x)
+  local id=self.msel
+  local a=x.act
+  local b=ensure(a)
+  b.keys={id}
+  local ok=false
+  for _,m in ipairs(a.modes) do if m==b.mode then ok=true end end
+  if not ok then b.mode=a.modes[1] end
+  LEF.save()
+  LEF.rebuildRT()
+  local others={}
+  for _,y in ipairs(self:AllActs()) do
+    if y.act~=a then
+      local bb=LEF.binding(y.act)
+      if bb and type(bb.keys)=="table" and #bb.keys==1 and bb.keys[1]==id and (bb.mode or y.act.modes[1])==b.mode then
+        others[#others+1]=y.label
+      end
+    end
+  end
+  self.pick=false
+  local m="Назначено: "..x.label.." → "..btnname(id).." ("..(MODEN[b.mode] or "?")..")"
+  if #others>0 then m=m.."  ВНИМАНИЕ: то же у "..table.concat(others,", ") end
+  self:Go("map")
+  self:Msg(m)
+end
+
+function LEScreen:ClearSingle(id)
+  local n=0
+  for _,x in ipairs(self:AllActs()) do
+    local b=LEF.binding(x.act)
+    if b and type(b.keys)=="table" and #b.keys==1 and b.keys[1]==id then
+      local bb=ensure(x.act)
+      bb.keys={}
+      n=n+1
+    end
+  end
+  LEF.save()
+  LEF.rebuildRT()
+  self:Go("map")
+  self:Msg("Снято одиночных привязок: "..n)
 end
 
 function LEScreen:CalTap(id)
@@ -954,23 +1114,32 @@ local function axv(n)
 end
 
 function LEScreen:PadTick()
-  if self.page~="pad" or not self.tw or not self.lg then return end
+  if (self.page~="pad" and self.page~="map") or not self.tw then return end
+  local map=(self.page=="map")
   for id,w in pairs(self.tw) do
-    local st=(self.sel==id) and 2 or (LEF.isDown(id) and 1 or 0)
+    local st=0
+    if self.sel==id or (map and self.msel==id) then st=2
+    elseif LEF.isDown(id) then st=1
+    elseif map and self.bound and self.bound[id] then st=3 end
     if self.ts[id]~=st then
       self.ts[id]=st
       local c=COL.idle
-      if st==2 then c=COL.sel elseif st==1 then c=COL.on end
+      if st==2 then c=COL.sel elseif st==1 then c=COL.on elseif st==3 then c=COL.bound end
       w.image:SetTint(c[1],c[2],c[3],c[4])
     end
   end
-  local lx=axv("CONTROL_MOVE_RIGHT")-axv("CONTROL_MOVE_LEFT")
-  local ly=axv("CONTROL_MOVE_UP")-axv("CONTROL_MOVE_DOWN")
-  local rx=axv("CONTROL_PRESET_RSTICK_RIGHT")-axv("CONTROL_PRESET_RSTICK_LEFT")
-  local ry=axv("CONTROL_PRESET_RSTICK_UP")-axv("CONTROL_PRESET_RSTICK_DOWN")
-  if self.dl then self.dl:SetPosition(self.dlp.x+lx*22,self.dlp.y+ly*22,0) end
-  if self.dr then self.dr:SetPosition(self.drp.x+rx*22,self.drp.y+ry*22,0) end
-  if self.lv~=LEF.logver then
+  local rad=172*(self.dsc or .5)*.3
+  if self.dl then
+    local lx=axv("CONTROL_MOVE_RIGHT")-axv("CONTROL_MOVE_LEFT")
+    local ly=axv("CONTROL_MOVE_UP")-axv("CONTROL_MOVE_DOWN")
+    self.dl:SetPosition(self.dlp.x+lx*rad,self.dlp.y+ly*rad,0)
+  end
+  if self.dr then
+    local rx=axv("CONTROL_PRESET_RSTICK_RIGHT")-axv("CONTROL_PRESET_RSTICK_LEFT")
+    local ry=axv("CONTROL_PRESET_RSTICK_UP")-axv("CONTROL_PRESET_RSTICK_DOWN")
+    self.dr:SetPosition(self.drp.x+rx*rad,self.drp.y+ry*rad,0)
+  end
+  if self.lg and self.lv~=LEF.logver then
     self.lv=LEF.logver
     for i=1,9 do
       local e=LOG[i]
@@ -1192,7 +1361,7 @@ function LEScreen:OnControl(c,d)
   pcall(feed,c,d)
   if capture and codemap[c] then return true end
   if c==CONTROL_CANCEL then
-    if self.page=="pad" or capture then return true end
+    if self.page=="pad" or self.page=="map" or capture then return true end
     if not d then self:Close() end
     return true
   end
@@ -1229,22 +1398,36 @@ function LEF.builtins()
     end,
   }
 
-  LEF.register{
-    id="warp",name="Часы обратного хода",tab="Ванда",desc="Применяет часы из инвентаря",short="Часы",
-    default={keys={"DPAD_UP","LB"},mode="press"},
-    run=function(ph,ctx)
+  local function useWatch(prefab,label)
+    return function(ph,ctx)
       local p=ThePlayer
       local inv=p and p.replica.inventory
       if not inv then return end
-      local w=inv:FindItem(function(x) return x.prefab=="pocketwatch_warp" end)
-      if not w then ctx.say("часов обратного хода нет в инвентаре") return end
+      local w=inv:FindItem(function(x) return x.prefab==prefab end)
+      if not w then ctx.say("нет в инвентаре: "..label) return end
       local pc=p.components.playercontroller
       if pc and pc.DoControllerUseItemOnSelfFromInvTile then
         pc:DoControllerUseItemOnSelfFromInvTile(w)
       else
         inv:ControllerUseItemOnSelfFromInvTile(w)
       end
-    end,
+    end
+  end
+  LEF.register{
+    id="warp",name="Часы обратного хода",tab="Ванда",short="Назад",
+    desc="Применяет часы из инвентаря (проверено)",
+    default={keys={"DPAD_UP","LB"},mode="press"},
+    run=useWatch("pocketwatch_warp","Часы обратного хода"),
+  }
+  LEF.register{
+    id="recall",name="Часы возвращения",tab="Ванда",short="Возвр",
+    desc="Применяет часы возвращения из инвентаря (не проверено)",
+    run=useWatch("pocketwatch_recall","Часы возвращения"),
+  }
+  LEF.register{
+    id="heal",name="Часы второго шанса",tab="Ванда",short="Лечен",
+    desc="Применяет часы лечения из инвентаря (не проверено)",
+    run=useWatch("pocketwatch_heal","Часы второго шанса"),
   }
 
   local AIM={held=false,aim=false,hu=0}
